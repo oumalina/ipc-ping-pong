@@ -1,2 +1,14 @@
+#executables and assignment
 *_app
 assignment_spec
+
+# Object files
+*.o
+*.out
+
+#IDE
+.vscode
+
+#CMake
+build/
+cmake-build-*/

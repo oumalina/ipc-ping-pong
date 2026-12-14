@@ -20,6 +20,7 @@ int main() {
     const int MESSAGE_COUNT = 5;
 
     for (int i = 1; i <= MESSAGE_COUNT; ++i) {
+
         // Отправляем запрос
         while (true) {
             if (flock(fd, LOCK_EX) == -1) {
@@ -40,9 +41,11 @@ int main() {
 
             std::string message(buffer);
 
-            if (message.empty() || message.find("STATE=EMPTY") != std::string::npos) {
-                const std::string request =
-                    "STATE=REQUEST\nMESSAGE=PING\n";
+            if (message.empty() ||
+                message.find("STATE=EMPTY") != std::string::npos) {
+
+                const std::string request = "STATE=REQUEST\nMESSAGE=PING\n";
+                //const std::string request = "STATE=REQUEST\nMESSAGE=HELLO\n"; // тест-кейс
 
                 if (ftruncate(fd, 0) == -1 ||
                     pwrite(fd, request.c_str(), request.size(), 0) == -1) {
@@ -52,7 +55,9 @@ int main() {
                     return 1;
                 }
 
-                std::cout << "Client sent: PING (" << i << "/" << MESSAGE_COUNT << ")" << std::endl;
+                std::cout << "Client sent: PING ("
+                          << i << "/" << MESSAGE_COUNT << ")"
+                          << std::endl;
 
                 flock(fd, LOCK_UN);
                 break;
@@ -67,7 +72,7 @@ int main() {
             usleep(100000);
         }
 
-        // Ожидаем ответ
+        // Ожидаем ответ сервера
         while (true) {
             if (flock(fd, LOCK_EX) == -1) {
                 perror("Client: flock");
@@ -87,7 +92,36 @@ int main() {
 
             std::string message(buffer);
 
+            // Проверяем ошибку сервера
+            if (message.find("STATE=ERROR") != std::string::npos) {
+
+                std::cout << "Client received server error:"
+                          << std::endl;
+                std::cout << message << std::endl;
+
+                const std::string empty = "STATE=EMPTY\n";
+
+                if (ftruncate(fd, 0) == -1 ||
+                    pwrite(fd, empty.c_str(), empty.size(), 0) == -1) {
+                    perror("Client: clear");
+                    flock(fd, LOCK_UN);
+                    close(fd);
+                    return 1;
+                }
+
+                if (flock(fd, LOCK_UN) == -1) {
+                    perror("Client: unlock");
+                    close(fd);
+                    return 1;
+                }
+
+                close(fd);
+                return 1;
+            }
+
+            // Проверяем успешный ответ сервера
             if (message.find("STATE=RESPONSE") != std::string::npos) {
+
                 std::cout << "Client received: PONG" << std::endl;
 
                 const std::string empty = "STATE=EMPTY\n";
